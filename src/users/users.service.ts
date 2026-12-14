@@ -1,7 +1,9 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import { Injectable, ConflictException, UnauthorizedException } from '@nestjs/common';
+import { ResourceNotFoundException } from '../common/exceptions/resource-not-found.exception';
 import { CreateUserDto, UserRole } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UserResponseDto } from './dto/user-response.dto';
+import { LoginDto } from './dto/login.dto';
 import { plainToInstance } from 'class-transformer';
 
 export interface User {
@@ -37,7 +39,7 @@ export class UsersService {
   async findOne(id: number): Promise<UserResponseDto> {
     const user = this.users.find(u => u.id === id);
     if (!user) {
-      throw new NotFoundException(`User dengan ID ${id} tidak ditemukan`);
+      throw new ResourceNotFoundException('User', id);
     }
     return plainToInstance(UserResponseDto, user, { excludeExtraneousValues: true });
   }
@@ -68,7 +70,7 @@ export class UsersService {
   async update(id: number, updateUserDto: UpdateUserDto): Promise<UserResponseDto> {
     const userIndex = this.users.findIndex(u => u.id === id);
     if (userIndex === -1) {
-      throw new NotFoundException(`User dengan ID ${id} tidak ditemukan`);
+      throw new ResourceNotFoundException('User', id);
     }
 
     this.users[userIndex] = {
@@ -81,10 +83,21 @@ export class UsersService {
     });
   }
 
+  async login(loginDto: LoginDto) {
+    const user = await this.findByEmail(loginDto.email);
+    if (!user || user.password !== loginDto.password) {
+      throw new UnauthorizedException('Email atau password salah');
+    }
+    return {
+      accessToken: `fake-token-${user.id}-${user.role}`, // Token simulasi
+      user: plainToInstance(UserResponseDto, user, { excludeExtraneousValues: true }),
+    };
+  }
+
   async remove(id: number): Promise<void> {
     const userIndex = this.users.findIndex(u => u.id === id);
     if (userIndex === -1) {
-      throw new NotFoundException(`User dengan ID ${id} tidak ditemukan`);
+      throw new ResourceNotFoundException('User', id);
     }
     this.users.splice(userIndex, 1);
   }
